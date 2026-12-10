@@ -2,8 +2,6 @@
 
 Routes
     POST /mcp            auth via  Authorization: Bearer <MCP_AUTH_TOKEN>  or  X-API-Key
-    POST /mcp/<token>    auth via the URL (for clients that cannot send headers,
-                         e.g. claude.ai custom connectors without request-header support)
     GET  /health         liveness, no secrets
 
 The server fails closed: if MCP_AUTH_TOKEN is unset or shorter than 32 chars,
@@ -44,18 +42,18 @@ def _headers(scope: Scope) -> dict[str, str]:
     return {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
 
 
-def _route(path: str) -> tuple[str, str | None]:
-    """Return (route, path_token). Tolerates Vercel's /api/index prefix."""
+def _route(path: str) -> str:
+    """Return the route name. Tolerates Vercel's /api/index prefix."""
     parts = [p for p in path.split("/") if p]
     if parts[:2] == ["api", "index"]:
         parts = parts[2:]
     if not parts:
-        return "root", None
-    if parts[0] == "mcp" and len(parts) <= 2:
-        return "mcp", parts[1] if len(parts) == 2 else None
+        return "root"
+    if parts == ["mcp"]:
+        return "mcp"
     if parts == ["health"]:
-        return "health", None
-    return "notfound", None
+        return "health"
+    return "notfound"
 
 
 async def _send_json(send: Send, status: int, payload: Any, extra: list[tuple[bytes, bytes]] | None = None) -> None:
@@ -96,7 +94,7 @@ async def app(scope: Scope, receive: Receive, send: Send) -> None:
     if scope["type"] != "http":
         return
 
-    route, path_token = _route(scope.get("path", "/"))
+    route = _route(scope.get("path", "/"))
     method = scope.get("method", "GET").upper()
 
     if route == "health":
@@ -118,8 +116,7 @@ async def app(scope: Scope, receive: Receive, send: Send) -> None:
     headers = _headers(scope)
     bearer = headers.get("authorization", "")
     bearer = bearer[7:].strip() if bearer.lower().startswith("bearer ") else None
-    if not (_matches(bearer, expected) or _matches(headers.get("x-api-key"), expected)
-            or _matches(path_token, expected)):
+    if not (_matches(bearer, expected) or _matches(headers.get("x-api-key"), expected)):
         await _send_json(send, 401, {"error": "unauthorized"},
                          [(b"www-authenticate", b'Bearer realm="garmin-coach-mcp"')])
         return

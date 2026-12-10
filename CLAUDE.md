@@ -97,7 +97,8 @@ curl -s -X POST localhost:8765/mcp -H "Authorization: Bearer <token>" \
 - **`MCP_AUTH_TOKEN` ต้องยาวอย่างน้อย 32 ตัวอักษร**
   - ถ้าไม่มี server ต้องตอบ 503 (fail closed)
   - เทียบ token ด้วย `hmac.compare_digest`
-  - รองรับ 3 วิธี: Bearer header, `X-API-Key` และ `/mcp/<token>` (วิธีสุดท้ายเป็นทางสำรองสำหรับ claude.ai ที่ยังไม่มี request headers)
+  - รับ token ผ่าน header เท่านั้น: `Authorization: Bearer` หรือ `X-API-Key`
+  - ห้ามรับ token ผ่าน URL path หรือ query string (จะไปโผล่ใน access log) — ผู้ใช้สั่งเอาออกแล้ว
 - **ห้ามเพิ่ม tool ที่เขียนข้อมูล** และห้ามเรียก API ที่ไม่ใช่ Personal API ทางการ เช่น `garminconnect` หรือ `garth` ที่ login ด้วยรหัสผ่าน
 - **Error จาก tool** ต้องคืนเป็น `isError: true` พร้อมข้อความที่อ่านเข้าใจได้ ห้ามส่ง stack trace ให้ client (stack trace ไปอยู่ใน log ของ Vercel ได้)
 - **ห้าม commit:** `.env`, ไฟล์ .FIT ของผู้ใช้จริง หรือข้อมูลสุขภาพจริง ส่วน fixture ต้องเป็นข้อมูลจำลองเท่านั้น
@@ -116,7 +117,7 @@ curl -s -X POST localhost:8765/mcp -H "Authorization: Bearer <token>" \
   และเทียบค่า avg pace, HR และ cadence กับที่ Garmin Connect แสดง
 - [ ] **ตรวจ schema จริง** ของ `search_activities`, `get_activity_workouts` และ readiness endpoints แล้วปรับการ trim/pick key
 - [ ] **ตรวจ Run/Walk:** ดูว่า FIT จริงมี field `activity_type` ใน record หรือ event ที่บอก Run/Walk ของนาฬิกาหรือไม่ ถ้ามีให้ใช้แทนกฎจาก cadence
-- [ ] (ทางเลือก) **OAuth 2.1** แทน token ใน URL ถ้าบัญชี claude.ai ยังไม่มี request headers
+- [ ] (ทางเลือก) **OAuth 2.1** ถ้าบัญชี claude.ai ยังไม่มี request headers (ตอนนี้ไม่มีทางสำรองอื่น)
 - [ ] (ทางเลือก) **Rate limiting** และ CI ด้วย GitHub Actions ที่รัน pytest
 
 ## แนวทางการทำงาน

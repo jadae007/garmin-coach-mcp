@@ -22,8 +22,7 @@ MCP server แบบ **อ่านอย่างเดียว** สำหร
 
 - **Garmin key** อ่านจาก env `GARMIN_PERSONAL_API_KEY` เท่านั้น ไม่อยู่ในโค้ด ไม่ถูก log และไม่ส่งกลับใน response
 - **Endpoint ต้องยืนยันตัวตน** ด้วย `MCP_AUTH_TOKEN` (ยาวอย่างน้อย 32 ตัวอักษร) ถ้าไม่ได้ตั้งไว้ server จะปฏิเสธทุก request (503)
-  - วิธีที่ดีกว่า: ส่ง header `Authorization: Bearer <token>` หรือ `X-API-Key: <token>`
-  - วิธีสำรองสำหรับ client ที่ส่ง header ไม่ได้: ใส่ token ไว้ใน URL เป็น `/mcp/<token>` ข้อเสียคือ URL อาจไปโผล่ใน access log ได้ ถ้าหลุดให้เปลี่ยน token ทันที
+  - ส่งผ่าน header `Authorization: Bearer <token>` หรือ `X-API-Key: <token>` เท่านั้น
 - **รีเซ็ตได้ทันที:** ลบ Personal API key ใน Garmin Connect หรือเปลี่ยน `MCP_AUTH_TOKEN` แล้ว redeploy
 - **Cache:** token 24 ชม. และไฟล์กิจกรรมเก็บไว้ใน `/tmp` ของ function instance (Vercel แยกให้ต่อ project)
 
@@ -42,7 +41,7 @@ MCP server แบบ **อ่านอย่างเดียว** สำหร
 6. **เพิ่มใน Claude:** ไปที่ claude.ai → Customize → Connectors → Add custom connector
    - URL: `https://<project>.vercel.app/mcp`
    - Authentication: No sign-in แล้วเพิ่ม Request header `authorization` = `Bearer <MCP_AUTH_TOKEN>`
-   - ถ้าบัญชีไม่มีตัวเลือก Request headers (ยังเป็น beta) ให้ใช้ URL `https://<project>.vercel.app/mcp/<MCP_AUTH_TOKEN>` แทน
+   - ถ้าบัญชีไม่มีตัวเลือก Request headers (ยังเป็น beta) จะเชื่อมจาก claude.ai ไม่ได้ ต้องรอให้บัญชีมีฟีเจอร์นี้ หรือเพิ่ม OAuth ให้ server ก่อน
 7. **Vercel Deployment Protection:** ถ้าเปิดไว้ Claude จะเรียก production URL ไม่ได้ ให้ปิดเฉพาะ production เพราะ endpoint มี token ป้องกันอยู่แล้ว
 
 ## เมื่อ key หมดอายุ

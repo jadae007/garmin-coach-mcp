@@ -194,12 +194,12 @@ def test_http_auth_variants(monkeypatch):
     monkeypatch.setenv("MCP_AUTH_TOKEN", TOKEN)
     assert _http("POST", "/mcp", PING)[0] == 401
     assert _http("POST", "/mcp", PING, {"Authorization": "Bearer wrong"})[0] == 401
-    assert _http("POST", "/mcp/" + "x" * 40, PING)[0] == 401
     assert _http("POST", "/mcp", PING, {"Authorization": f"Bearer {TOKEN}"}) == (200, {"jsonrpc": "2.0", "id": 1, "result": {}})
     assert _http("POST", "/mcp", PING, {"X-API-Key": TOKEN})[0] == 200
-    assert _http("POST", f"/mcp/{TOKEN}", PING)[0] == 200
-    assert _http("POST", f"/api/index/mcp/{TOKEN}", PING)[0] == 200
-    assert _http("GET", f"/mcp/{TOKEN}")[0] == 405
+    assert _http("POST", "/api/index/mcp", PING, {"X-API-Key": TOKEN})[0] == 200
+    assert _http("GET", "/mcp", headers={"X-API-Key": TOKEN})[0] == 405
+    # Token in the URL path is not accepted (would leak into access logs).
+    assert _http("POST", f"/mcp/{TOKEN}", PING)[0] == 404
     assert _http("POST", "/other", PING)[0] == 404
 
 
