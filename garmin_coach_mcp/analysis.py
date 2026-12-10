@@ -17,6 +17,7 @@ STOP_SPEED_MPS = 0.5        # slower than this = standing (e.g. drink stop)
 STOP_MIN_S = 5
 WALK_CADENCE_SPM = 140      # below this while moving = walking
 WALK_MIN_S = 10
+HR_OFFSET_MIN_RAW = 240     # workout HR target ≥ this is spec "bpm + 100", else plain bpm
 
 # Per-metric config: display unit, rounding, and the smallest deviation of a
 # 30 s rolling mean that is worth reporting as an anomaly.
@@ -546,9 +547,14 @@ def _step_target(step: dict[str, Any]) -> dict[str, Any] | None:
     lo_hr = step.get("custom_target_heart_rate_low")
     hi_hr = step.get("custom_target_heart_rate_high")
     if ttype == "heart_rate" and lo_hr and hi_hr:
-        # FIT: values > 100 are bpm + 100; values ≤ 100 are % of max HR.
+        # values ≤ 100 are % of max HR. The FIT spec says values > 100 are
+        # bpm + 100, but Garmin Connect workouts (e.g. Garmin Coach) store plain
+        # bpm here: a real file had 177/187 for a plan of 177–187 bpm. Only
+        # undo the +100 offset when the value cannot be a heart rate as-is.
         if lo_hr > 100 and hi_hr > 100:
-            lo_b, hi_b = lo_hr - 100, hi_hr - 100
+            lo_b, hi_b = (
+                (lo_hr - 100, hi_hr - 100) if hi_hr >= HR_OFFSET_MIN_RAW else (lo_hr, hi_hr)
+            )
             return {
                 "label": f"HR {lo_b}–{hi_b} bpm",
                 "check": lambda a, s: (

@@ -84,9 +84,34 @@ def test_analysis_detects_known_events():
     lap2 = r["laps_vs_targets"][1]
     assert lap2["target"] == "pace 5:30–5:50 /km"
     assert lap2["pct_time_in_target"] >= 80
+    # HR targets stored as plain bpm (like real Garmin Coach files) must not
+    # lose 100 bpm: warm-up HR 120→155 sits inside 115–160 the whole lap;
+    # cool-down HR 150→135 is inside 140–167 for roughly its first 3.3 of 5 min.
+    lap1, lap3 = r["laps_vs_targets"][0], r["laps_vs_targets"][2]
+    assert lap1["target"] == "HR 115–160 bpm"
+    assert lap1["pct_time_in_target"] >= 95
+    assert lap3["target"] == "HR 140–167 bpm"
+    assert 55 <= lap3["pct_time_in_target"] <= 80
     assert all(r["metrics"][k]["available"] for k in r["metrics"])
     # Pace must not be polluted by the drink stop / walk break.
     assert r["metrics"]["Pace"]["max"]["value"] < 8 * 60
+
+
+@pytest.mark.parametrize(
+    ("lo", "hi", "label"),
+    [
+        (177, 187, "HR 177–187 bpm"),   # plain bpm, as in a real Garmin Coach Threshold file
+        (277, 287, "HR 177–187 bpm"),   # FIT-spec "bpm + 100" encoding
+        (80, 90, "HR 80–90% max"),      # percent of max HR
+    ],
+)
+def test_hr_target_encoding(lo, hi, label):
+    step = {
+        "target_type": "heart_rate",
+        "custom_target_heart_rate_low": lo,
+        "custom_target_heart_rate_high": hi,
+    }
+    assert analysis._step_target(step)["label"] == label
 
 
 def test_missing_metric_reported():

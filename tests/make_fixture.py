@@ -1,12 +1,12 @@
 """Build a synthetic but realistic running .FIT (zipped like Garmin's download).
 
 Scenario (timer time):
-  0–10 min   warm-up  @ ~6:30/km
+  0–10 min   warm-up  @ ~6:30/km, HR 120→155 (target 115–160 bpm)
   10–40 min  main     target 5:30–5:50/km, HR drifts up in the 2nd half,
              GCT rises / cadence falls slowly (fatigue)
   ~22 min    water stop: standing 30 s (timer running)
   ~35 min    walk 40 s (cadence 120)
-  40–45 min  cool-down @ ~7:00/km
+  40–45 min  cool-down @ ~7:00/km, HR 150→135 (target 140–167 bpm)
   timer pause of 60 s at 30:00
 """
 
@@ -55,25 +55,29 @@ def build(path: Path) -> Path:
     w.sport = Sport.RUNNING
     w.num_valid_steps = 3
     b.add(w)
+    # Warm-up / cool-down carry HR targets as plain bpm, the way Garmin Coach
+    # workouts store them in real files (not the FIT-spec "bpm + 100").
     steps = [
-        ("Warm up", Intensity.WARMUP, None, None),
-        ("Tempo", Intensity.ACTIVE, pace_to_speed(5 + 50 / 60), pace_to_speed(5.5)),
-        ("Cool down", Intensity.COOLDOWN, None, None),
+        ("Warm up", Intensity.WARMUP, "hr", 115, 160),
+        ("Tempo", Intensity.ACTIVE, "speed", pace_to_speed(5 + 50 / 60), pace_to_speed(5.5)),
+        ("Cool down", Intensity.COOLDOWN, "hr", 140, 167),
     ]
-    for i, (name, inten, lo, hi) in enumerate(steps):
+    for i, (name, inten, kind, lo, hi) in enumerate(steps):
         s = WorkoutStepMessage()
         s.message_index = i
         s.workout_step_name = name
         s.intensity = inten
         s.duration_type = WorkoutStepDuration.TIME
         s.duration_time = 600.0 if i == 0 else (1800.0 if i == 1 else 300.0)
-        if lo:
+        s.target_value = 0
+        if kind == "speed":
             s.target_type = WorkoutStepTarget.SPEED
-            s.target_value = 0
             s.custom_target_speed_low = lo
             s.custom_target_speed_high = hi
         else:
-            s.target_type = WorkoutStepTarget.OPEN
+            s.target_type = WorkoutStepTarget.HEART_RATE
+            s.custom_target_heart_rate_low = lo
+            s.custom_target_heart_rate_high = hi
         b.add(s)
 
     ev = EventMessage()
